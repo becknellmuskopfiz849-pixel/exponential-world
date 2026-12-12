@@ -209,9 +209,12 @@ window.__EXP_ASSETS = {
 
   // PWA：注册 service worker 以便离线与「添加到主屏幕」
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    addEventListener('load', function(){
+    // 不能等 'load'：本脚本执行时 load 可能已经触发过，回调永不执行。
+    var regSW = function(){
       navigator.serviceWorker.register('sw.js').catch(function(){});
-    });
+    };
+    if (document.readyState === 'complete') regSW();
+    else addEventListener('load', regSW, { once: true });
   }
 
   // 先跑大厅
