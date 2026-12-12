@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>指数世界 · 离线解锁版 v2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#08070c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <style>
 html,body{margin:0;padding:0;height:100%;background:#08070c;overflow:hidden;color-scheme:dark}
 #stage{position:fixed;inset:0}
@@ -66,7 +73,7 @@ window.__EXP_ASSETS = {
   }
   var DOM, CSS, CODE, CHUNKS;
   var CH_ORDER = ["toy-chunk-B5H7GR3R.js","toy-chunk-IFMMO2P7.js","toy-chunk-KDCBEUPM.js","toy-chunk-RBKS3ZVN.js"];
-  var SHIM = "\n(function(){\n  var P = window.parent, A = P && P.__EXP_ASSETS;\n  if (!A) return;\n  var toBuf = function(b64){\n    var s = atob(b64), n = s.length, u = new Uint8Array(n);\n    for (var i=0;i<n;i++) u[i] = s.charCodeAt(i);\n    return u.buffer;\n  };\n  var cache = {};\n  // packed: {\"gzip\": \"<base64 of gzip bytes>\"} -> 解压为真实 wasm\n  function gunzipB64(packedB64){\n    try {\n      var json = JSON.parse(new TextDecoder().decode(toBuf(packedB64)));\n      var gz = toBuf(json.gzip);\n      if (typeof DecompressionStream !== 'function') return Promise.reject(new TypeError('no DecompressionStream'));\n      var ds = new DecompressionStream('gzip');\n      return new Response(new Blob([gz]).stream().pipeThrough(ds)).arrayBuffer();\n    } catch (e) { return Promise.reject(e); }\n  }\n  var pick = function(url){\n    url = String(url);\n    if (/rapier\\.wasm$/.test(url)) return { k:'wasm', mime:'application/wasm' };\n    if (/rapier-packed\\.json$/.test(url)) return { k:'packed', mime:'application/json' };\n    var m = /\\.mp3$/.exec(url);\n    if (m) {\n      // 归一化：去掉 ./ 与 ../lobby/ 之类前缀，只留 modes/<x>/assets/<file> 或 lobby/assets/<file>\n      var clean = url.replace(/^(\\.\\.\\/)+/, '').replace(/^\\.\\//,'');\n      var key = null;\n      var cands = Object.keys(A.audio);\n      for (var i=0;i<cands.length;i++){\n        if (clean === cands[i] || clean.endsWith(cands[i].replace(/^(lobby|modes\\/[a-z]+)\\//,''))) { key = cands[i]; break; }\n      }\n      if (!key) {\n        var base = clean.split('/').pop();\n        for (var j=0;j<cands.length;j++) if (cands[j].endsWith('/'+base) && cands[j].indexOf('modes/fist')>-1) { key=cands[j]; break; }\n        if (!key) for (var k=0;k<cands.length;k++) if (cands[k].endsWith('/'+base)) { key=cands[k]; break; }\n      }\n      if (key) return { k:'audio:'+key, mime:'audio/mpeg' };\n    }\n    return null;\n  };\n  var orig = window.fetch;\n  window.fetch = function(input, init){\n    var url = typeof input === 'string' ? input\n            : (input && (input.href || input.url)) || '';\n    if (/^(data|blob):/i.test(url)) return orig.call(window, input, init);\n    var hit = pick(url);\n    if (!hit) return orig.call(window, input, init);\n    // rapier.wasm 单独请求时，从 packed 的 gzip 里解出来（两者内容一致）\n    if (hit.k === 'wasm') {\n      if (!cache.wasm) {\n        if (!A.packed) return Promise.reject(new TypeError('wasm asset missing'));\n        cache.wasm = gunzipB64(A.packed).then(function(buf){\n          return buf.length ? buf : toBuf('');\n        });\n      }\n      return cache.wasm.then(function(buf){\n        return new Response(buf.slice(0), { status:200, headers:{ 'Content-Type':'application/wasm' } });\n      });\n    }\n    if (!cache[hit.k]) cache[hit.k] = toBuf(hit.k.indexOf('audio:')===0 ? A.audio[hit.k.slice(6)] : A[hit.k]);\n    return Promise.resolve(new Response(cache[hit.k], { status:200, headers:{ 'Content-Type': hit.mime } }));\n  };\n})();\n";
+  var SHIM = "\n(function(){\n  var P = window.parent, A = P && P.__EXP_ASSETS;\n  if (!A) return;\n  var toBuf = function(b64){\n    var s = atob(b64), n = s.length, u = new Uint8Array(n);\n    for (var i=0;i<n;i++) u[i] = s.charCodeAt(i);\n    return u.buffer;\n  };\n  var cache = {};\n  // packed: {\"gzip\": \"<base64 of gzip bytes>\"} -> 解压为真实 wasm\n  function gunzipB64(packedB64){\n    try {\n      var json = JSON.parse(new TextDecoder().decode(toBuf(packedB64)));\n      var gz = toBuf(json.gzip);\n      if (typeof DecompressionStream !== 'function') return Promise.reject(new TypeError('no DecompressionStream'));\n      var ds = new DecompressionStream('gzip');\n      return new Response(new Blob([gz]).stream().pipeThrough(ds)).arrayBuffer();\n    } catch (e) { return Promise.reject(e); }\n  }\n  var pick = function(url){\n    url = String(url);\n    if (/rapier\\.wasm$/.test(url)) return { k:'wasm', mime:'application/wasm' };\n    if (/rapier-packed\\.json$/.test(url)) return { k:'packed', mime:'application/json' };\n    var m = /\\.mp3$/.exec(url);\n    if (m) {\n      // 归一化：去掉 ./ 与 ../lobby/ 之类前缀，只留 modes/<x>/assets/<file> 或 lobby/assets/<file>\n      var clean = url.replace(/^(\\.\\.\\/)+/, '').replace(/^\\.\\//,'');\n      var key = null;\n      var cands = Object.keys(A.audio);\n      for (var i=0;i<cands.length;i++){\n        if (clean === cands[i] || clean.endsWith(cands[i].replace(/^(lobby|modes\\/[a-z]+)\\//,''))) { key = cands[i]; break; }\n      }\n      if (!key) {\n        var base = clean.split('/').pop();\n        for (var j=0;j<cands.length;j++) if (cands[j].endsWith('/'+base) && cands[j].indexOf('modes/fist')>-1) { key=cands[j]; break; }\n        if (!key) for (var k=0;k<cands.length;k++) if (cands[k].endsWith('/'+base)) { key=cands[k]; break; }\n      }\n      if (key) return { k:'audio:'+key, mime:'audio/mpeg' };\n    }\n    return null;\n  };\n  // 全屏代理：srcdoc iframe 内的 requestFullscreen 会被权限策略拒绝，\n  // 这里转发给宿主页，由宿主替它全屏（并顺带锁横屏）。\n  (function(){\n    var proto = Element.prototype;\n    var origReq = proto.requestFullscreen;\n    var origExit = Document.prototype.exitFullscreen;\n    proto.requestFullscreen = function(){\n      try {\n        parent.postMessage({ __exp: 'fs', enter: true }, '*');\n        return Promise.resolve();\n      } catch (e) { return origReq.call(this); }\n    };\n    Document.prototype.exitFullscreen = function(){\n      try {\n        parent.postMessage({ __exp: 'fs', enter: false }, '*');\n        return Promise.resolve();\n      } catch (e) { return origExit.call(this); }\n    };\n    // 宿主全屏状态变化时，在子页里补发 fullscreenchange，让游戏 UI 同步按钮文案\n    try {\n      addEventListener('message', function(e){\n        if (e.data && e.data.__exp === 'fsstate') {\n          document.dispatchEvent(new Event('fullscreenchange'));\n        }\n      });\n    } catch (err) {}\n\n    // 让子页里的 document.fullscreenElement 反映宿主的真实状态\n    Object.defineProperty(Document.prototype, 'fullscreenElement', {\n      get: function(){\n        try { return parent.__EXP_FS__ ? document.documentElement : null; }\n        catch (e) { return null; }\n      },\n      configurable: true\n    });\n  })();\n\n  var orig = window.fetch;\n  window.fetch = function(input, init){\n    var url = typeof input === 'string' ? input\n            : (input && (input.href || input.url)) || '';\n    if (/^(data|blob):/i.test(url)) return orig.call(window, input, init);\n    var hit = pick(url);\n    if (!hit) return orig.call(window, input, init);\n    // rapier.wasm 单独请求时，从 packed 的 gzip 里解出来（两者内容一致）\n    if (hit.k === 'wasm') {\n      if (!cache.wasm) {\n        if (!A.packed) return Promise.reject(new TypeError('wasm asset missing'));\n        cache.wasm = gunzipB64(A.packed).then(function(buf){\n          return buf.length ? buf : toBuf('');\n        });\n      }\n      return cache.wasm.then(function(buf){\n        return new Response(buf.slice(0), { status:200, headers:{ 'Content-Type':'application/wasm' } });\n      });\n    }\n    if (!cache[hit.k]) cache[hit.k] = toBuf(hit.k.indexOf('audio:')===0 ? A.audio[hit.k.slice(6)] : A[hit.k]);\n    return Promise.resolve(new Response(cache[hit.k], { status:200, headers:{ 'Content-Type': hit.mime } }));\n  };\n})();\n";
 
   var frame = document.getElementById('frame');
   var boot  = document.getElementById('boot');
@@ -152,11 +159,60 @@ window.__EXP_ASSETS = {
     if (APPS.indexOf(mode) < 0) return;
     run(mode, query);
   };
-  // 模式页里“返回大厅”的消息
-  window.addEventListener('message', function(e){
-    var t = e && e.data && e.data.type;
-    if (t === 'exp-world-lobby') run('lobby');
+  // 全屏状态标记，供子页读取
+  window.__EXP_FS__ = false;
+  document.addEventListener('fullscreenchange', function(){
+    window.__EXP_FS__ = !!document.fullscreenElement;
+    try {
+      if (frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({ __exp: 'fsstate' }, '*');
+      }
+    } catch (e) {}
   });
+
+  function toggleFullscreen(want){
+    var el = document.documentElement;
+    if (want === undefined) want = !document.fullscreenElement;
+    if (want) {
+      var p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null;
+      if (p && p.catch) p.catch(function(){});
+      // 全屏同时尝试锁横屏（部分浏览器需要，失败无妨）
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(function(){});
+        }
+      } catch (e) {}
+    } else {
+      try {
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      } catch (e) {}
+      if (document.exitFullscreen) {
+        var q = document.exitFullscreen();
+        if (q && q.catch) q.catch(function(){});
+      }
+    }
+  }
+
+  // 子页发来的消息
+  window.addEventListener('message', function(e){
+    var d = e && e.data;
+    if (!d) return;
+    if (d.__exp === 'fs') { toggleFullscreen(!!d.enter); return; }
+    if (d.type === 'exp-world-lobby') run('lobby');
+  });
+
+  // 宿主层也允许手动全屏：双击画面空白处
+  document.addEventListener('dblclick', function(ev){
+    if (ev.target && ev.target.id !== 'frame') return;
+    toggleFullscreen();
+  });
+
+  // PWA：注册 service worker 以便离线与「添加到主屏幕」
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    });
+  }
 
   // 先跑大厅
   run('lobby');
