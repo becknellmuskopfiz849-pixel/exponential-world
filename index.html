@@ -107,6 +107,8 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
     boot.classList.remove('gone');
     bootMsg.textContent = '正在装载…';
     current = name;
+    // 一进入模式就同步齿轮（不等资源加载完），避免中途看不到
+    try { var sbb = document.getElementById('sbBtn'); if (sbb) sbb.style.display = (name && name !== 'lobby') ? 'flex' : 'none'; } catch (e) {}
     // fist 需要 debug=1 才会创建 __sc（扩展层依赖它）
     try { window.__EXP_QUERY_FORCE__ = (name === 'fist') ? 'debug=1' : ''; } catch (e) {}
     frame.srcdoc = pageHTML(name);
@@ -147,6 +149,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
           })
           .catch(function(err){
             bootMsg.textContent = '资源加载失败：' + (err && err.message || '');
+            try { var sbb2 = document.getElementById('sbBtn'); if (sbb2 && name !== 'lobby') sbb2.style.display = 'flex'; } catch (e) {}
           });
       }
     })();
