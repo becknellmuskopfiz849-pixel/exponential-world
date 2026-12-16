@@ -27,11 +27,9 @@
   (function wait() {
     var ready = window.__sc || window.__speedDebug || window.__gravDebug;
     if (ready) { init(ready); return; }
-    if (++tries > 600) {
-      // 等 60 秒仍没有调试接口 → 用兜底 API，保证齿轮不是死的
-      init(fallbackApi());
-      return;
-    }
+    // 指数之巨没有调试接口：宿主会告知模式名，直接走兜底，不等超时
+    if (window.__EXP_MODE === 'giant') { init(fallbackApi()); return; }
+    if (++tries > 200) { init(fallbackApi()); return; }   // 其他模式最多等 20 秒
     setTimeout(wait, 100);
   })();
 
