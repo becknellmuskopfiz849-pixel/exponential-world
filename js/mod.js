@@ -6,13 +6,32 @@
   if (window.__EXP_MOD__) return;
   window.__EXP_MOD__ = true;
 
+  var started = false;
+  function boot(sc) {
+    if (started || !sc) return;
+    started = true;
+    try { init(sc); } catch (e) {}
+  }
+
+  // 优先拦截 __sc 的赋值：游戏一创建我们就接住，避免轮询错过时机
+  try {
+    var _sc;
+    Object.defineProperty(window, '__sc', {
+      configurable: true,
+      get: function () { return _sc; },
+      set: function (v) { _sc = v; boot(v); }
+    });
+  } catch (e) {}
+
+  // 兜底轮询
   var tries = 0;
   (function wait() {
+    if (started) return;
     if (!window.__sc) {
-      if (++tries > 1200) return;
+      if (++tries > 1800) return;
       return setTimeout(wait, 100);
     }
-    init(window.__sc);
+    boot(window.__sc);
   })();
 
   function el(tag, css, html) {
