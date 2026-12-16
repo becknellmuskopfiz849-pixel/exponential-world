@@ -51,6 +51,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
   <div class="row"><button data-a="spawn">刷敌人</button><button data-a="clear">清屏</button></div>
   <div class="row"><button data-a="race">开始竞速</button><button data-a="reset">清记录</button></div>
   <div class="row"><button data-a="daily">每日挑战</button><button data-a="achievements">成就</button></div>
+  <div class="row"><button data-a="boss">挑战 Boss</button></div>
 </div>
 <div id="boot"><div class="t">指数世界</div><div class="bar"><i></i></div><div id="bootMsg">正在装载…</div></div>
 <script>
@@ -124,7 +125,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
       function start(){
         // 0. 垫片
         // 扩展层需要 __sc：fist 模式强制带上 debug=1
-        if (name === 'fist') { try { w.__EXP_QUERY = 'debug=1'; } catch (e) {} }
+        try { w.__EXP_QUERY = 'debug=1'; } catch (e) {}
         var s0 = d.createElement('script'); s0.textContent = SHIM; d.head.appendChild(s0);
         d.addEventListener('click', function(ev){
           var a = ev.target && ev.target.closest ? ev.target.closest('a[href*="modes/"]') : null;
@@ -134,8 +135,9 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
         loadScriptFb(w, d, 'js/core.js')
           .then(function(){ return loadScriptFb(w, d, 'js/' + name + '.js'); })
           .then(function(){
-            // 扩展层始终从同源加载（体积小，且避免 CDN 缓存旧版本）
-            if (name === 'fist') return loadScript(w, d, 'js/mod.js?v=2');
+            // 扩展层从同源加载（体积小，避免 CDN 缓存旧版本）
+            return loadScript(w, d, 'js/boss.js?v=1')
+              .then(function(){ if (name === 'fist') return loadScript(w, d, 'js/mod.js?v=2'); });
           })
           .then(function(){
             // 游戏因 iframe 内 fullscreenEnabled=false 会隐藏「全屏显示」，强制显示
@@ -201,6 +203,9 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
   function act(a, v) {
     try {
       var w = frame && frame.contentWindow;
+      if (a === 'boss') {
+        if (w && w.__EXP_BOSS_ACT) { w.__EXP_BOSS_ACT('boss'); return true; }
+      }
       if (w && w.__EXP_ACT) { w.__EXP_ACT(a, v); return true; }
     } catch (e) {}
     // 游戏还没就绪时给出明确提示
@@ -230,11 +235,11 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
     });
   });
 
-  // 只在 fist 模式显示沙盒按钮
+  // 所有非大厅模式都显示齿轮
   var origRun = run;
   run = function (name) {
     origRun(name);
-    var show = name === 'fist';
+    var show = name !== 'lobby';
     sbBtn.style.display = show ? 'flex' : 'none';
     if (!show) showSb(false);
   };
