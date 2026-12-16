@@ -8,18 +8,38 @@
   if (window.__EXP_BOSS__) return;
   window.__EXP_BOSS__ = true;
 
+  // giant 模式没有调试接口，这里统一给一个可用的“迷你 API”，
+  // 让齿轮面板至少能打开（显示模式提示），不会点了没反应。
+  function fallbackApi() {
+    var G = null;
+    // 尽力在 window 上找形似游戏状态的对象
+    try {
+      for (var k in window) {
+        if (/^(__giant|giant|__game|game)$/i.test(k) && window[k] && typeof window[k] === 'object') {
+          G = window[k]; break;
+        }
+      }
+    } catch (e) {}
+    return { G: G, _fallback: true };
+  }
+
   var tries = 0;
   (function wait() {
     var ready = window.__sc || window.__speedDebug || window.__gravDebug;
-    if (!ready) {
-      if (++tries > 1800) return;
-      return setTimeout(wait, 100);
+    if (ready) { init(ready); return; }
+    if (++tries > 600) {
+      // 等 60 秒仍没有调试接口 → 用兜底 API，保证齿轮不是死的
+      init(fallbackApi());
+      return;
     }
-    init(ready);
+    setTimeout(wait, 100);
   })();
 
   function init(api) {
-    var mode = window.__sc ? 'fist' : (window.__speedDebug ? 'speed' : 'gravity');
+    var mode = window.__sc ? 'fist'
+             : window.__speedDebug ? 'speed'
+             : window.__gravDebug ? 'gravity'
+             : 'giant';
     var G = (api.G) || (window.__sc && window.__sc.G) || null;
 
     // ---------- 状态 ----------
@@ -78,6 +98,9 @@
         try { window.__gravDebug.summonFistEcho(); } catch (e) {}
         var ech = (G && (G.fistEcho || G.speedEcho || G.giantEcho)) || null;
         try { hp = ech && ech.maxHp ? ech.maxHp : 2000; } catch (e) {}
+      } else if (api._fallback) {
+        toast('该模式没有可用的扩展接口（指数之巨为原版无调试口）');
+        return;
       } else if (mode === 'fist' && window.__sc) {
         name = '超级重装';
         try { window.__sc.spawnSpeedster && window.__sc.spawnSpeedster(); } catch (e) {}
