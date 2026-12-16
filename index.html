@@ -59,6 +59,9 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
       + '<body data-focus="overview">' + DOM[name] + '</body></html>';
   }
 
+  function loadScriptFb(win, doc, rel){
+    return loadScript(win, doc, CDN + rel).catch(function(){ return loadScript(win, doc, rel); });
+  }
   function loadScript(win, doc, src){
     return new Promise(function(res, rej){
       var s = doc.createElement('script');
@@ -76,6 +79,8 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
     boot.classList.remove('gone');
     bootMsg.textContent = '正在装载…';
     current = name;
+    // fist 需要 debug=1 才会创建 __sc（扩展层依赖它）
+    try { window.__EXP_QUERY_FORCE__ = (name === 'fist') ? 'debug=1' : ''; } catch (e) {}
     frame.srcdoc = pageHTML(name);
 
     var tries = 0;
@@ -91,14 +96,19 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
 
       function start(){
         // 0. 垫片
+        // 扩展层需要 __sc：fist 模式强制带上 debug=1
+        if (name === 'fist') { try { w.__EXP_QUERY = 'debug=1'; } catch (e) {} }
         var s0 = d.createElement('script'); s0.textContent = SHIM; d.head.appendChild(s0);
         d.addEventListener('click', function(ev){
           var a = ev.target && ev.target.closest ? ev.target.closest('a[href*="modes/"]') : null;
           if (a) ev.preventDefault();
         }, true);
         // 1. 共享 chunk（浏览器缓存，只下一次）
-        loadScript(w, d, CDN + 'js/core.js')
-          .then(function(){ return loadScript(w, d, CDN + 'js/' + name + '.js'); })
+        loadScriptFb(w, d, 'js/core.js')
+          .then(function(){ return loadScriptFb(w, d, 'js/' + name + '.js'); })
+          .then(function(){
+            if (name === 'fist') return loadScriptFb(w, d, 'js/mod.js');
+          })
           .then(function(){
             booted = true;
             boot.classList.add('gone');
