@@ -67,7 +67,8 @@
       '<div id="em-pow" style="font-size:17px;font-weight:600;color:#ffd9a0;line-height:1.25">×1</div>' +
       '<div id="em-run" style="opacity:.82;font-size:11px"></div>' +
       '<div id="em-combo" style="color:#7be0a8;font-size:11px;min-height:15px"></div>' +
-      '<div id="em-best" style="opacity:.5;font-size:10px"></div>';
+      '<div id="em-best" style="opacity:.5;font-size:10px"></div>' +
+      '<div id="em-daily" style="color:#8fd0ff;font-size:10px;margin-top:2px"></div>';
     document.body.appendChild(hud);
 
     // ---------------- 对外接口 ----------------
@@ -80,7 +81,10 @@
         punches: G.save ? G.save.stats.punches : 0,
         cells: G.save ? G.save.stats.cells : 0,
         combo: typeof combo !== 'undefined' ? combo : 0,
-        racing: !!race
+        racing: !!race,
+        daily: dailyState ? dailyState() : null,
+        achievements: achList(),
+        achCount: achUnlockedCount()
       };
     };
 
@@ -123,8 +127,180 @@
       } else if (a === 'reset') {
         rec = {}; saveRec(); renderBest();
         toast('竞速记录已清空');
+      } else if (a === 'daily') {
+        startDaily();
+      } else if (a === 'achievements') {
+        showAchievements();
+      } else if (a === 'dailyReset') {
+        daily = null;
+        if (rec.daily) { delete rec.daily; saveRec(); }
+        renderDaily();
+        toast('每日挑战已重置');
       }
     }
+
+
+    // ================= 每日挑战 =================
+    // 每天一个固定目标（用日期做种子），完成后记录最佳。
+    var daily = null;
+
+    function todayKey() {
+      var d = new Date();
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    }
+
+    // 用日期生成当天挑战
+    function makeDaily() {
+      var d = new Date();
+      var seed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+      function rnd(s) { s = Math.sin(s) * 10000; return s - Math.floor(s); }
+      var kinds = [
+        { id: 'goal', desc: '冲到 ×2^', tgt: 30 + Math.floor(rnd(seed) * 6) * 5 },
+        { id: 'punches', desc: '用不超过 ', tgt: 20 + Math.floor(rnd(seed + 1) * 30) },
+        { id: 'cells', desc: '打碎至少 ', tgt: 500 + Math.floor(rnd(seed + 2) * 20) * 100 }
+      ];
+      var pick = kinds[Math.floor(rnd(seed + 3) * kinds.length)];
+      if (pick.id === 'goal') {
+        pick.text = '今日目标：冲到 ×2^' + pick.tgt;
+      } else if (pick.id === 'punches') {
+        pick.text = '今日目标：' + pick.tgt + ' 拳内冲到 ×2^100';
+      } else {
+        pick.text = '今日目标：打碎 ' + pick.tgt + ' 块';
+      }
+      return {
+        date: todayKey(),
+        kind: pick.id,
+        tgt: pick.tgt,
+        text: pick.text,
+        startPower: G.save ? G.save.power.n : 0,
+        done: false,
+        t0: 0
+      };
+    }
+
+    function startDaily() {
+      daily = makeDaily();
+      daily.t0 = performance.now();
+      daily.startPower = (G.save && G.save.power) ? G.save.power.n : 0;
+      toast('每日挑战开始：<em>' + daily.text + '</em>');
+      renderDaily();
+    }
+
+    function dailyState() {
+      if (!daily) return null;
+      var pn = (G.save && G.save.stats) ? (G.save.stats.punches || 0) : 0;
+      var secs = (performance.now() - daily.t0) / 1000;
+      return {
+        text: daily.text, kind: daily.kind, tgt: daily.tgt,
+        done: !!daily.done, secs: Math.round(secs * 10) / 10,
+        curPower: (G.save && G.save.power) ? G.save.power.n : 0,
+        curPunches: pn, curCells: (G.save && G.save.stats) ? (G.save.stats.cells || 0) : 0
+      };
+    }
+
+    function renderDaily() {
+      var el = document.getElementById('em-daily');
+      if (!el) return;
+      if (!daily) { el.textContent = ''; return; }
+      var d = dailyState();
+      if (daily.done) {
+        el.textContent = '每日挑战已完成 ✓ ' + d.secs + 's';
+      } else {
+        el.textContent = daily.text;
+      }
+    }
+
+    function checkDaily() {
+      if (!daily || daily.done) return;
+      var pn = (G.save && G.save.stats) ? (G.save.stats.punches || 0) : 0;
+      var cl = (G.save && G.save.stats) ? (G.save.stats.cells || 0) : 0;
+      var p = (G.save && G.save.power) ? G.save.power.n : 0;
+      var ok = false;
+      if (daily.kind === 'goal' && p >= daily.tgt) ok = true;
+      if (daily.kind === 'punches') ok = false; // 需要冲到头
+      if (daily.kind === 'punches' && p >= 100) ok = true;
+      if (daily.kind === 'cells' && cl >= daily.tgt) ok = true;
+      if (ok) {
+        daily.done = true;
+        var secs = Math.round((performance.now() - daily.t0) / 100) / 10;
+        rec.daily = { date: daily.date, secs: secs, kind: daily.kind, tgt: daily.tgt };
+        saveRec();
+        toast('每日挑战完成！<em>' + secs + 's</em>');
+        renderDaily();
+      }
+    }
+
+    // ================= 成就系统 =================
+    var ACH = [
+      { id: 'first', name: '第一拳', desc: '打出第一拳', check: function (s) { return s.punches >= 1; } },
+      { id: 'p100', name: '百拳', desc: '累计出拳 100 次', check: function (s) { return s.punches >= 100; } },
+      { id: 'p1000', name: '千拳', desc: '累计出拳 1000 次', check: function (s) { return s.punches >= 1000; } },
+      { id: 'p10k', name: '万拳', desc: '累计出拳 10000 次', check: function (s) { return s.punches >= 10000; } },
+      { id: 'c100', name: '拆迁办', desc: '打碎 100 块建筑体素', check: function (s) { return s.cells >= 100; } },
+      { id: 'c1k', name: '拆迁队长', desc: '打碎 1000 块', check: function (s) { return s.cells >= 1000; } },
+      { id: 'c10k', name: '城市推土机', desc: '打碎 10000 块', check: function (s) { return s.cells >= 10000; } },
+      { id: 'c100k', name: '都市粉碎者', desc: '打碎 100000 块', check: function (s) { return s.cells >= 100000; } },
+      { id: 'pow30', name: '超越核爆', desc: '力量达到 ×2^30', check: function (s) { return s.power >= 30; } },
+      { id: 'pow50', name: '行星级', desc: '力量达到 ×2^50', check: function (s) { return s.power >= 50; } },
+      { id: 'pow70', name: '恒星级', desc: '力量达到 ×2^70', check: function (s) { return s.power >= 70; } },
+      { id: 'pow100', name: '碎日者', desc: '力量达到 ×2^100', check: function (s) { return s.power >= 100; } },
+      { id: 'combo10', name: '连击达人', desc: '连续 10 拳都有破坏', check: function (s) { return (s.combo || 0) >= 10; } },
+      { id: 'combo25', name: '连击大师', desc: '连续 25 拳都有破坏', check: function (s) { return (s.combo || 0) >= 25; } }
+    ];
+
+    var ach = {};
+    try { ach = JSON.parse(localStorage.getItem('exp-fist-ach-v1') || '{}') || {}; } catch (e) { ach = {}; }
+
+    function saveAch() { try { localStorage.setItem('exp-fist-ach-v1', JSON.stringify(ach)); } catch (e) {} }
+
+    function achList() {
+      var out = [];
+      for (var i = 0; i < ACH.length; i++) {
+        out.push({ id: ACH[i].id, name: ACH[i].name, desc: ACH[i].desc, unlocked: !!ach[ACH[i].id] });
+      }
+      return out;
+    }
+    function achUnlockedCount() {
+      var n = 0;
+      for (var i = 0; i < ACH.length; i++) if (ach[ACH[i].id]) n++;
+      return n;
+    }
+
+    function checkAchievements() {
+      var snap = {
+        punches: G.save ? G.save.stats.punches : 0,
+        cells: G.save ? G.save.stats.cells : 0,
+        power: G.save ? G.save.power.n : 0,
+        combo: typeof combo !== 'undefined' ? combo : 0
+      };
+      var newly = [];
+      for (var i = 0; i < ACH.length; i++) {
+        var a = ACH[i];
+        if (ach[a.id]) continue;
+        if (a.check(snap)) {
+          ach[a.id] = { at: Date.now() };
+          newly.push(a);
+        }
+      }
+      if (newly.length) {
+        saveAch();
+        for (var j = 0; j < newly.length; j++) {
+          toast('成就解锁：<em>' + newly[j].name + '</em>');
+        }
+      }
+    }
+
+    function showAchievements() {
+      var list = achList();
+      var lines = [];
+      for (var i = 0; i < list.length; i++) {
+        lines.push((list[i].unlocked ? '✓ ' : '· ') + list[i].name + ' — ' + list[i].desc);
+      }
+      toast('成就 ' + achUnlockedCount() + '/' + ACH.length + '：<br>' + lines.join('<br>'));
+    }
+
+    // 在 tick 中检查
+    var _origTick = null;
 
     // ---------------- 竞速 ----------------
     // 目标：从当前指数冲到 ×100（2^100）
@@ -208,6 +384,11 @@
 
       var ce = document.getElementById('em-combo');
       if (ce) ce.textContent = combo >= 2 ? ('连击 ×' + combo) : '';
+
+      // 每日挑战 + 成就检查
+      try { checkDaily(); } catch (e) {}
+      try { checkAchievements(); } catch (e) {}
+      renderDaily();
 
       // 空拳闪一下红边
       if (flashT > 0 && performance.now() > flashT) {
