@@ -51,95 +51,33 @@
       '<div id="em-best" style="opacity:.5;font-size:10px"></div>';
     document.body.appendChild(hud);
 
-    // ---------------- 沙盒面板 ----------------
-    var panel = el('div',
-      'position:fixed;right:10px;top:10px;z-index:2147483001;width:206px;font:12px/1.5 -apple-system,system-ui,"PingFang SC",sans-serif;' +
-      'color:#e8e2d8;background:rgba(10,9,14,.93);border:1px solid rgba(255,122,61,.4);border-radius:12px;' +
-      'padding:10px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.6)');
-    panel.innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-        '<b style="color:#ff9a5c;letter-spacing:.12em;font-size:10px">沙盒控制台</b>' +
-        '<span id="em-close" style="cursor:pointer;opacity:.6;font-size:16px;line-height:1">×</span>' +
-      '</div>' +
-      '<label style="display:block;margin-bottom:2px;opacity:.75">力量指数 <b id="em-num" style="color:#ffd9a0">0</b></label>' +
-      '<input id="em-range" type="range" min="0" max="120" value="0" style="width:100%;accent-color:#ff7a3d">' +
-      '<div style="display:flex;gap:5px;margin:6px 0">' +
-        '<button data-a="pow25" style="flex:1">×25</button>' +
-        '<button data-a="pow50" style="flex:1">×50</button>' +
-        '<button data-a="pow100" style="flex:1">×100</button>' +
-      '</div>' +
-      '<div style="display:flex;gap:5px;margin-bottom:6px">' +
-        '<button data-a="tp" style="flex:1">传送回中心</button>' +
-        '<button data-a="sky" style="flex:1">看天空</button>' +
-      '</div>' +
-      '<div style="display:flex;gap:5px;margin-bottom:6px">' +
-        '<button data-a="spawn" style="flex:1">刷敌人</button>' +
-        '<button data-a="clear" style="flex:1">清屏</button>' +
-      '</div>' +
-      '<div style="display:flex;gap:5px">' +
-        '<button data-a="race" style="flex:1">开始竞速</button>' +
-        '<button data-a="reset" style="flex:1">清记录</button>' +
-      '</div>' +
-      '<div style="margin-top:8px;opacity:.45;font-size:10px;line-height:1.4">' +
-        '按 <b>F</b> 或点右下按钮开关<br>竞速：从当前指数冲到 ×100</div>';
-    document.body.appendChild(panel);
-
-    var css = document.createElement('style');
-    css.textContent =
-      '#em-panel button,div[data-em] button{}' +
-      'div[style*="2147483001"] button{background:#1d1a26;color:#e8e2d8;border:1px solid #3a3448;' +
-      'border-radius:7px;padding:5px 0;font-size:11px;cursor:pointer}' +
-      'div[style*="2147483001"] button:active{background:#ff7a3d;color:#120f16}';
-    document.head.appendChild(css);
-
-    var openBtn = el('div',
-      'position:fixed;right:12px;bottom:88px;z-index:2147483002;width:44px;height:44px;border-radius:50%;' +
-      'background:rgba(255,122,61,.92);color:#150f0a;display:flex;align-items:center;justify-content:center;' +
-      'font-size:18px;font-weight:700;box-shadow:0 4px 18px rgba(255,122,61,.4);user-select:none;cursor:pointer',
-      '⚙');
-    document.body.appendChild(openBtn);
-
-    var isOpen = false;
-    function toggle(v) {
-      isOpen = v === undefined ? !isOpen : !!v;
-      panel.style.display = isOpen ? 'block' : 'none';
-      openBtn.style.opacity = isOpen ? '.35' : '1';
-    }
-
-    // 阻止面板上的手势传到游戏（触屏操作会抢事件）
-    function stop(e) { e.stopPropagation(); }
-    ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(function (t) {
-      panel.addEventListener(t, stop, true);
-      openBtn.addEventListener(t, stop, true);
-    });
-    openBtn.addEventListener('click', function (e) { e.preventDefault(); toggle(); });
-    panel.querySelector('#em-close').addEventListener('click', function () { toggle(false); });
-
-    var range = panel.querySelector('#em-range');
-    var num = panel.querySelector('#em-num');
-    range.addEventListener('input', function () {
-      var v = Number(range.value);
-      num.textContent = v;
-      if (G.save && G.save.power) G.save.power.n = v;
-    });
-
-    panel.addEventListener('click', function (ev) {
-      var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
-      if (!a) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      doAction(a);
-    });
+    // ---------------- 对外接口 ----------------
+    // 面板 UI 放在外层宿主页（游戏文档里的点击会被游戏自己拦截），
+    // 这里只负责执行动作。
+    window.__EXP_ACT = function (a, v) { doAction(a, v); };
+    window.__EXP_STATE = function () {
+      return {
+        power: G.save ? G.save.power.n : 0,
+        punches: G.save ? G.save.stats.punches : 0,
+        cells: G.save ? G.save.stats.cells : 0,
+        combo: typeof combo !== 'undefined' ? combo : 0,
+        racing: !!race
+      };
+    };
 
     // ---------------- 动作 ----------------
     function toast(t) {
       try { if (G.ui && G.ui.toast) G.ui.toast(t, 'gold'); } catch (e) {}
     }
 
-    function doAction(a) {
-      if (a === 'pow25' || a === 'pow50' || a === 'pow100') {
+    function doAction(a, val) {
+      if (a === 'power') {
+        var vv = Math.max(0, Math.min(120, Number(val) || 0));
+        G.save.power.n = vv;
+        toast('力量设为 <em>×2^' + vv + '</em>');
+      } else if (a === 'pow25' || a === 'pow50' || a === 'pow100') {
         var v = a === 'pow25' ? 25 : a === 'pow50' ? 50 : 100;
-        G.save.power.n = v; range.value = String(v); num.textContent = v;
+        G.save.power.n = v;
         toast('力量设为 <em>×2^' + v + '</em>');
       } else if (a === 'tp') {
         S.tp(32, 44, G.player ? G.player.yaw : 0);
@@ -258,12 +196,6 @@
         flashT = 0;
       }
 
-      // 同步滑块到实际指数（外部改变时）
-      if (document.activeElement !== range) {
-        var n = G.save.power.n;
-        if (String(n) !== range.value) { range.value = String(Math.min(120, n)); num.textContent = Math.min(120, n); }
-      }
-
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
@@ -273,12 +205,5 @@
       flashT = performance.now() + 260;
     }
 
-    // 快捷键 F 开关面板
-    addEventListener('keydown', function (e) {
-      if (e.code === 'KeyF' && !e.repeat) {
-        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-        toggle();
-      }
-    });
   }
 })();

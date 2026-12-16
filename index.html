@@ -21,10 +21,36 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
 #boot .bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#ff7a3d,#ffd9a0);
  animation:sweep 1.1s ease-in-out infinite}
 @keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+#sbBtn{position:fixed;right:12px;bottom:96px;z-index:20;width:46px;height:46px;border-radius:50%;
+ background:rgba(255,122,61,.94);color:#160f0a;display:none;align-items:center;justify-content:center;
+ font-size:20px;font-weight:700;box-shadow:0 4px 18px rgba(255,122,61,.42);cursor:pointer;user-select:none}
+#sb{position:fixed;right:10px;top:10px;z-index:21;width:212px;display:none;
+ background:rgba(10,9,14,.95);border:1px solid rgba(255,122,61,.42);border-radius:12px;padding:10px;
+ color:#e8e2d8;font:12px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;
+ box-shadow:0 10px 34px rgba(0,0,0,.65)}
+#sb h4{margin:0 0 8px;font-size:10px;letter-spacing:.16em;color:#ff9a5c;font-weight:600}
+#sb .row{display:flex;gap:5px;margin-bottom:6px}
+#sb button{flex:1;background:#1d1a26;color:#e8e2d8;border:1px solid #3a3448;border-radius:7px;
+ padding:6px 0;font-size:11px;cursor:pointer}
+#sb button:active{background:#ff7a3d;color:#120f16}
+#sb .lbl{opacity:.72;margin-bottom:2px;display:block}
+#sb input[type=range]{width:100%;accent-color:#ff7a3d;margin:0 0 6px}
+#sb .x{position:absolute;right:10px;top:8px;opacity:.55;cursor:pointer;font-size:16px}
 </style>
 </head>
 <body>
 <div id="stage"><iframe id="frame" allow="fullscreen; pointer-lock; autoplay; gyroscope; accelerometer" allowfullscreen></iframe></div>
+<div id="sbBtn">⚙</div>
+<div id="sb">
+  <span class="x" id="sbX">×</span>
+  <h4>沙盒控制台</h4>
+  <span class="lbl">力量指数 <b id="sbN" style="color:#ffd9a0">0</b></span>
+  <input id="sbR" type="range" min="0" max="120" value="0">
+  <div class="row"><button data-a="pow25">×25</button><button data-a="pow50">×50</button><button data-a="pow100">×100</button></div>
+  <div class="row"><button data-a="tp">回中心</button><button data-a="sky">看天空</button></div>
+  <div class="row"><button data-a="spawn">刷敌人</button><button data-a="clear">清屏</button></div>
+  <div class="row"><button data-a="race">开始竞速</button><button data-a="reset">清记录</button></div>
+</div>
 <div id="boot"><div class="t">指数世界</div><div class="bar"><i></i></div><div id="bootMsg">正在装载…</div></div>
 <script>
 (function(){
@@ -107,7 +133,8 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
         loadScriptFb(w, d, 'js/core.js')
           .then(function(){ return loadScriptFb(w, d, 'js/' + name + '.js'); })
           .then(function(){
-            if (name === 'fist') return loadScriptFb(w, d, 'js/mod.js');
+            // 扩展层始终从同源加载（体积小，且避免 CDN 缓存旧版本）
+            if (name === 'fist') return loadScript(w, d, 'js/mod.js?v=2');
           })
           .then(function(){
             booted = true;
@@ -160,6 +187,52 @@ iframe{display:block;border:0;width:100%;height:100%;background:#08070c}
     if (document.readyState === 'complete') regSW();
     else addEventListener('load', regSW, { once: true });
   }
+
+  // ---------- 沙盒面板（放在外层，不受游戏输入拦截） ----------
+  var sb = document.getElementById('sb');
+  var sbBtn = document.getElementById('sbBtn');
+  var sbR = document.getElementById('sbR');
+  var sbN = document.getElementById('sbN');
+  var sbOpen = false;
+
+  function act(a, v) {
+    try {
+      var w = frame && frame.contentWindow;
+      if (w && w.__EXP_ACT) w.__EXP_ACT(a, v);
+    } catch (e) {}
+  }
+
+  function showSb(on) {
+    sbOpen = on;
+    sb.style.display = on ? 'block' : 'none';
+    sbBtn.style.opacity = on ? '.3' : '1';
+  }
+  sbBtn.addEventListener('click', function (e) { e.stopPropagation(); showSb(!sbOpen); });
+  document.getElementById('sbX').addEventListener('click', function (e) { e.stopPropagation(); showSb(false); });
+  sb.addEventListener('click', function (e) { e.stopPropagation(); });
+
+  sbR.addEventListener('input', function () {
+    sbN.textContent = sbR.value;
+    act('power', Number(sbR.value));
+  });
+
+  Array.prototype.forEach.call(sb.querySelectorAll('button[data-a]'), function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      act(b.getAttribute('data-a'));
+    });
+  });
+
+  // 只在 fist 模式显示沙盒按钮
+  var origRun = run;
+  run = function (name) {
+    origRun(name);
+    var show = name === 'fist';
+    sbBtn.style.display = show ? 'flex' : 'none';
+    if (!show) showSb(false);
+  };
+  // run 已被提升声明，这里重绑定后需要重新触发一次
+  if (current) { var c0 = current; run(c0); }
 
   run('lobby');
 })();
